@@ -1,3 +1,4 @@
+import { withTokenSafeStateCookieNames } from './state-cookie';
 import type { IAuthSession } from '@/utils/auth';
 import { paths } from '@/utils/config/paths.config';
 import { env } from '@/utils/env/env.server';
@@ -72,7 +73,16 @@ class LazyZitadelStrategy extends Strategy<IAuthSession, OAuth2.VerifyOptions> {
 
   async authenticate(request: Request): Promise<IAuthSession> {
     const strategy = await discoverZitadelStrategy();
-    return strategy.authenticate(request);
+    try {
+      return await strategy.authenticate(request);
+    } catch (error) {
+      // The redirect to the authorize endpoint is thrown as a Response that
+      // sets the PKCE state cookie.
+      if (error instanceof Response) {
+        throw withTokenSafeStateCookieNames(error);
+      }
+      throw error;
+    }
   }
 
   async refreshToken(refreshToken: string): Promise<ZitadelTokens> {
